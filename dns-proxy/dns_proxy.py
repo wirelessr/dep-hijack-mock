@@ -105,11 +105,11 @@ class DNSProxyResolver(BaseResolver):
             domain = str(request.q.qname).rstrip('.')
             qtype = request.q.qtype
             
-            self.logger.info(f"DNS query: {domain} (type: {QTYPE[qtype]})")
+            self.logger.info(f"DNS query received: {domain} (type: {QTYPE[qtype]})")
             
             # Only handle A record queries
             if qtype != QTYPE.A:
-                self.logger.info(f"Non-A record query for {domain}, returning empty response")
+                self.logger.info(f"DNS resolution: {domain} -> SKIPPED (non-A record query)")
                 return reply
             
             # Try upstream DNS resolution synchronously to avoid event loop nesting
@@ -118,11 +118,11 @@ class DNSProxyResolver(BaseResolver):
             if upstream_ip:
                 # Return real IP for resolvable domains
                 reply.add_answer(RR(domain, QTYPE.A, rdata=A(upstream_ip)))
-                self.logger.info(f"DNS response: {domain} -> {upstream_ip} (real)")
+                self.logger.info(f"DNS resolution: {domain} -> {upstream_ip} (status: SUCCESS)")
             else:
                 # Return mock server IP for unresolvable domains
                 reply.add_answer(RR(domain, QTYPE.A, rdata=A(self.mock_server_ip)))
-                self.logger.info(f"DNS response: {domain} -> {self.mock_server_ip} (hijacked)")
+                self.logger.info(f"DNS resolution: {domain} -> {self.mock_server_ip} (status: REDIRECTED)")
                 
         except Exception as e:
             self.logger.error(f"Error processing DNS query: {e}")
@@ -131,7 +131,7 @@ class DNSProxyResolver(BaseResolver):
                 domain = str(request.q.qname).rstrip('.')
                 # Return mock server IP on error
                 reply.add_answer(RR(domain, QTYPE.A, rdata=A(self.mock_server_ip)))
-                self.logger.info(f"DNS response: {domain} -> {self.mock_server_ip} (error fallback)")
+                self.logger.info(f"DNS resolution: {domain} -> {self.mock_server_ip} (status: FAILURE_FALLBACK)")
             except:
                 # If we can't even extract domain, return empty reply
                 self.logger.error("Could not extract domain from malformed query")
@@ -175,6 +175,7 @@ class DNSProxyServer:
     def start(self):
         """Start the DNS proxy server."""
         self.logger.info(f"Starting DNS Proxy Server on port {self.config.listen_port}")
+        self.logger.info("DNS Hijack Solution - DNS Proxy Server starting up...")
         
         # Create DNS server
         server = DNSServer(
@@ -186,7 +187,14 @@ class DNSProxyServer:
         
         try:
             server.start_thread()
-            self.logger.info("DNS Proxy Server started successfully")
+            self.logger.info("="*50)
+            self.logger.info("DNS PROXY SERVER STARTUP SUCCESSFUL")
+            self.logger.info(f"Listening on: 0.0.0.0:{self.config.listen_port} (UDP)")
+            self.logger.info(f"Mock server IP: {self.config.mock_server_ip}")
+            self.logger.info(f"Upstream DNS: {self.resolver.upstream_dns}")
+            self.logger.info(f"DNS timeout: {self.config.timeout}s")
+            self.logger.info("Ready to process DNS queries...")
+            self.logger.info("="*50)
             
             # Keep server running
             while True:

@@ -44,7 +44,7 @@ docker-compose --version
 - `DNS_PROXY_PORT`: DNS listening port (default: 53)
 - `DNS_TIMEOUT`: DNS resolution timeout (default: 2.0)
 - `DNS_LOG_LEVEL`: Logging level (default: INFO)
-- `MOCK_SERVER_IP`: IP address of mock server (default: 172.20.0.30)
+- `MOCK_SERVER_IP`: IP address of mock server (default: 172.19.0.30)
 
 ### Mock Server
 - `MOCK_PORT`: HTTP listening port (default: 8080)

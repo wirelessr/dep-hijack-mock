@@ -84,69 +84,37 @@ domain example.com
             assert dns_server == "8.8.8.8"  # Fallback
     
     def test_upstream_dns_resolution_success(self, resolver):
-        """Test successful upstream DNS resolution."""
-        # Use synchronous test instead of async to avoid logging conflicts
-        with patch.object(resolver, '_sync_dns_query', return_value=b'mock_response'):
-            # Mock the DNS parsing
-            with patch('dnslib.DNSRecord.parse') as mock_parse:
-                mock_dns = Mock()
-                mock_dns.rr = [Mock()]
-                mock_dns.rr[0].rdata = Mock()
-                mock_dns.rr[0].rdata.__str__ = Mock(return_value="93.184.216.34")
-                mock_parse.return_value = mock_dns
-                
-                # Call the sync version directly for testing
-                result = resolver._sync_dns_query(b'query', '8.8.8.8')
-                assert result == b'mock_response'
+        """Test successful upstream DNS resolution using system DNS."""
+        # Mock socket.gethostbyname to simulate successful resolution
+        with patch('socket.gethostbyname', return_value='93.184.216.34'):
+            result = resolver._resolve_upstream_sync('example.com')
+            assert result == '93.184.216.34'
     
     def test_upstream_dns_resolution_failure(self, resolver):
-        """Test upstream DNS resolution failure (NXDOMAIN)."""
-        with patch.object(resolver, '_sync_dns_query', return_value=None):
-            # Test the sync version which is what actually gets called
-            result = resolver._sync_dns_query(b'query', '8.8.8.8')
+        """Test upstream DNS resolution failure (NXDOMAIN) using system DNS."""
+        # Mock socket.gethostbyname to raise gaierror (DNS resolution failure)
+        with patch('socket.gethostbyname', side_effect=socket.gaierror("Name resolution failed")):
+            result = resolver._resolve_upstream_sync('nonexistent.invalid')
             assert result is None
     
-    def test_upstream_dns_resolution_timeout(self, resolver):
-        """Test upstream DNS resolution timeout handling."""
-        # Test that _sync_dns_query returns None when socket times out
-        with patch('socket.socket') as mock_socket:
-            mock_sock_instance = Mock()
-            mock_socket.return_value = mock_sock_instance
-            mock_sock_instance.sendto.return_value = None
-            mock_sock_instance.recvfrom.side_effect = socket.timeout("Timeout")
+    def test_system_dns_integration_success(self, resolver):
+        """Test system DNS integration with successful resolution."""
+        # Test that system DNS is used correctly
+        with patch('socket.gethostbyname', return_value='142.250.191.46') as mock_resolve:
+            result = resolver._resolve_upstream_sync('google.com')
             
-            result = resolver._sync_dns_query(b'query', '8.8.8.8')
-            assert result is None
+            # Verify socket.gethostbyname was called with correct domain
+            mock_resolve.assert_called_once_with('google.com')
+            assert result == '142.250.191.46'
     
-    def test_dns_timeout_handling(self, resolver):
-        """Test DNS timeout scenarios with upstream DNS."""
-        # Test timeout handling with socket timeout
-        with patch('socket.socket') as mock_socket:
-            mock_socket.return_value.settimeout.side_effect = None
-            mock_socket.return_value.sendto.side_effect = None
-            mock_socket.return_value.recvfrom.side_effect = socket.timeout("Timeout")
+    def test_system_dns_integration_failure(self, resolver):
+        """Test system DNS integration with resolution failure."""
+        # Test that system DNS failures are handled correctly
+        with patch('socket.gethostbyname', side_effect=socket.gaierror("Name not found")) as mock_resolve:
+            result = resolver._resolve_upstream_sync('fake.invalid')
             
-            result = resolver._sync_dns_query(b'query', '8.8.8.8')
-            assert result is None
-    
-    def test_sync_dns_query_success(self, resolver):
-        """Test synchronous DNS query success."""
-        mock_socket = Mock()
-        mock_socket.recvfrom.return_value = (b'response_data', ('8.8.8.8', 53))
-        
-        with patch('socket.socket', return_value=mock_socket):
-            result = resolver._sync_dns_query(b'query_data', '8.8.8.8')
-            
-            assert result == b'response_data'
-            mock_socket.sendto.assert_called_once_with(b'query_data', ('8.8.8.8', 53))
-            mock_socket.recvfrom.assert_called_once_with(512)
-            mock_socket.close.assert_called_once()
-    
-    def test_sync_dns_query_failure(self, resolver):
-        """Test synchronous DNS query failure."""
-        with patch('socket.socket', side_effect=socket.error("Network error")):
-            result = resolver._sync_dns_query(b'query_data', '8.8.8.8')
-            
+            # Verify socket.gethostbyname was called
+            mock_resolve.assert_called_once_with('fake.invalid')
             assert result is None
     
     def test_malformed_query_handling(self, resolver):

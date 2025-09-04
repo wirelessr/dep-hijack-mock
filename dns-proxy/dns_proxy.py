@@ -25,9 +25,9 @@ class DNSProxyResolver(BaseResolver):
     
     def _get_host_dns(self) -> str:
         """
-        Get DNS configuration from host system.
-        Reads /etc/resolv.conf to inherit host DNS settings including VPN.
-        Returns: Host's primary DNS server IP
+        Get DNS configuration - but we'll actually use system DNS resolution.
+        This is kept for compatibility but the real magic happens in resolve methods.
+        Returns: A placeholder DNS server IP
         """
         try:
             with open('/etc/resolv.conf', 'r') as f:
@@ -35,62 +35,64 @@ class DNSProxyResolver(BaseResolver):
                     line = line.strip()
                     if line.startswith('nameserver'):
                         dns_ip = line.split()[1]
-                        self.logger.info(f"Detected host DNS server: {dns_ip}")
+                        self.logger.info(f"System DNS detected: {dns_ip}")
+                        # Note: We'll use system DNS resolution instead of manual queries
                         return dns_ip
         except (FileNotFoundError, IndexError, OSError) as e:
-            self.logger.warning(f"Could not read host DNS config: {e}")
+            self.logger.warning(f"Could not read DNS config: {e}")
         
-        # Fallback to Google DNS if host detection fails
+        # Fallback placeholder - system DNS will still work
         fallback_dns = "8.8.8.8"
         self.logger.warning(f"Using fallback DNS: {fallback_dns}")
         return fallback_dns
     
     async def resolve_upstream(self, domain: str) -> Optional[str]:
         """
-        Attempt to resolve domain via upstream DNS with timeout.
+        Attempt to resolve domain using system DNS resolution.
+        This inherits all system DNS capabilities including VPN, domain-specific resolvers.
         Returns: IP address if successful, None if failed (NXDOMAIN/timeout)
         """
         try:
-            # Create DNS query - use string for qtype, not enum
-            query = DNSRecord.question(domain, qtype="A")
-            
-            # Send query to upstream DNS with timeout
+            # Use Python's built-in DNS resolution which inherits system configuration
             loop = asyncio.get_event_loop()
-            future = loop.run_in_executor(
-                None, 
-                self._sync_dns_query, 
-                query.pack(), 
-                self.upstream_dns
-            )
             
-            response_data = await asyncio.wait_for(future, timeout=self.timeout)
+            # Run socket.gethostbyname in executor to avoid blocking
+            future = loop.run_in_executor(None, socket.gethostbyname, domain)
+            ip_address = await asyncio.wait_for(future, timeout=self.timeout)
             
-            if response_data:
-                response = DNSRecord.parse(response_data)
-                # Extract A record if present
-                for rr in response.rr:
-                    if rr.rtype == QTYPE.A:
-                        ip = str(rr.rdata)
-                        self.logger.info(f"Upstream DNS resolved {domain} -> {ip}")
-                        return ip
+            self.logger.info(f"System DNS resolved {domain} -> {ip_address}")
+            return ip_address
                         
+        except socket.gaierror as e:
+            # DNS resolution failed (NXDOMAIN, etc.)
+            self.logger.info(f"DNS resolution failed for {domain}: {e}")
         except asyncio.TimeoutError:
             self.logger.info(f"DNS timeout for domain: {domain}")
         except Exception as e:
-            self.logger.info(f"DNS resolution failed for {domain}: {e}")
+            self.logger.info(f"DNS resolution error for {domain}: {e}")
         
         return None
     
-    def _sync_dns_query(self, query_data: bytes, dns_server: str) -> Optional[bytes]:
-        """Synchronous DNS query for use with executor."""
+    def _resolve_upstream_sync(self, domain: str) -> Optional[str]:
+        """
+        Synchronous version using system DNS resolution.
+        This inherits all system DNS capabilities including VPN configurations.
+        """
         try:
-            sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-            sock.settimeout(self.timeout)
-            sock.sendto(query_data, (dns_server, 53))
-            response_data, _ = sock.recvfrom(512)
-            sock.close()
-            return response_data
-        except Exception:
+            # Use Python's built-in DNS resolution
+            ip_address = socket.gethostbyname(domain)
+            self.logger.info(f"System DNS resolved {domain} -> {ip_address}")
+            return ip_address
+                        
+        except socket.gaierror as e:
+            # DNS resolution failed (NXDOMAIN, etc.)
+            self.logger.info(f"DNS resolution failed for {domain}: {e}")
+            return None
+        except Exception as e:
+            self.logger.error(f"DNS resolution error for {domain}: {e}")
+            # Print more details for debugging
+            import traceback
+            self.logger.error(f"Traceback: {traceback.format_exc()}")
             return None
     
     def resolve(self, request: DNSRecord, handler) -> DNSRecord:
@@ -137,31 +139,6 @@ class DNSProxyResolver(BaseResolver):
                 self.logger.error("Could not extract domain from malformed query")
         
         return reply
-    
-    def _resolve_upstream_sync(self, domain: str) -> Optional[str]:
-        """
-        Synchronous version of upstream DNS resolution to avoid event loop nesting.
-        """
-        try:
-            # Create DNS query
-            query = DNSRecord.question(domain, qtype="A")
-            
-            # Send query to upstream DNS with timeout
-            response_data = self._sync_dns_query(query.pack(), self.upstream_dns)
-            
-            if response_data:
-                response = DNSRecord.parse(response_data)
-                # Extract A record if present
-                for rr in response.rr:
-                    if rr.rtype == QTYPE.A:
-                        ip = str(rr.rdata)
-                        self.logger.info(f"Upstream DNS resolved {domain} -> {ip}")
-                        return ip
-                        
-        except Exception as e:
-            self.logger.info(f"DNS resolution failed for {domain}: {e}")
-        
-        return None
 
 
 class DNSProxyServer:

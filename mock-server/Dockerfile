@@ -1,18 +1,17 @@
-# Placeholder Dockerfile for Mock Server
-# This will be implemented in Task 3
-
+# Mock HTTP Server Container - Node.js 18
 FROM node:18-alpine
 
 WORKDIR /app
 
-# Install express (placeholder)
-RUN npm init -y && npm install express
+# Copy package.json and install dependencies
+COPY package.json .
+RUN npm install --only=production
 
 # Create non-root user for security
 RUN adduser -D -s /bin/sh mock-server
 
-# Copy source code (will be added in Task 3)
-# COPY . .
+# Copy source code
+COPY server.js .
 
 # Switch to non-root user
 USER mock-server
@@ -20,5 +19,5 @@ USER mock-server
 # Expose HTTP port
 EXPOSE 8080
 
-# Start command (placeholder)
-CMD ["echo", "Mock Server container - implementation pending"]
+# Start mock HTTP server
+CMD ["node", "server.js"]

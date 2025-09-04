@@ -23,7 +23,7 @@ class TestDNSProxyConfig:
         config = DNSProxyConfig()
         
         assert config.listen_port == 53
-        assert config.mock_server_ip == "172.20.0.30"
+        assert config.mock_server_ip == "172.19.0.30"
         assert config.upstream_dns is None
         assert config.timeout == 2.0
         assert config.log_level == "INFO"
@@ -61,7 +61,7 @@ class TestDNSProxyConfig:
             config = DNSProxyConfig.from_env()
             
             assert config.listen_port == 53
-            assert config.mock_server_ip == "172.20.0.30"
+            assert config.mock_server_ip == "172.19.0.30"
             assert config.upstream_dns is None
             assert config.timeout == 2.0
             assert config.log_level == "INFO"
@@ -87,7 +87,8 @@ class TestLoggingSetup:
     
     def test_setup_logging_default_level(self):
         """Test logging setup with default INFO level."""
-        logger = setup_logging()
+        with patch('os.makedirs'), patch('logging.FileHandler'):
+            logger = setup_logging()
         
         assert logger.name == "dns-proxy"
         assert logger.level <= logging.INFO  # Could be inherited from root
@@ -98,7 +99,8 @@ class TestLoggingSetup:
         for handler in logging.root.handlers[:]:
             logging.root.removeHandler(handler)
         
-        logger = setup_logging("DEBUG")
+        with patch('os.makedirs'), patch('logging.FileHandler'):
+            logger = setup_logging("DEBUG")
         
         assert logger.name == "dns-proxy"
         # Check that debug logging is effectively enabled
@@ -106,7 +108,8 @@ class TestLoggingSetup:
     
     def test_setup_logging_warning_level(self):
         """Test logging setup with WARNING level."""
-        logger = setup_logging("WARNING")
+        with patch('os.makedirs'), patch('logging.FileHandler'):
+            logger = setup_logging("WARNING")
         
         assert logger.name == "dns-proxy"
         root_logger = logging.getLogger()
@@ -115,5 +118,6 @@ class TestLoggingSetup:
     def test_setup_logging_invalid_level(self):
         """Test logging setup with invalid level defaults to INFO."""
         # Invalid log level should not raise exception
-        logger = setup_logging("INVALID")
+        with patch('os.makedirs'), patch('logging.FileHandler'):
+            logger = setup_logging("INVALID")
         assert logger.name == "dns-proxy"

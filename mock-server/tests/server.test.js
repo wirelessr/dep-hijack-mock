@@ -17,7 +17,12 @@ describe('Mock HTTP Server', () => {
             
             expect(response.body).toEqual({
                 status: "mocked",
-                timestamp: expect.any(String)
+                timestamp: expect.any(String),
+                original_request: {
+                    method: "GET",
+                    url: "/",
+                    host: expect.any(String)
+                }
             });
             
             // Verify timestamp is valid ISO string
@@ -104,7 +109,7 @@ describe('Mock HTTP Server', () => {
                 .get('/test/logging')
                 .expect(200);
             
-            expect(consoleSpy).toHaveBeenCalledWith('GET /test/logging');
+            expect(consoleSpy).toHaveBeenCalledWith(expect.stringContaining('HTTP request: GET /test/logging'));
         });
         
         test('should log POST method and URL', async () => {
@@ -113,7 +118,7 @@ describe('Mock HTTP Server', () => {
                 .send({ test: 'payload' })
                 .expect(200);
             
-            expect(consoleSpy).toHaveBeenCalledWith('POST /api/data');
+            expect(consoleSpy).toHaveBeenCalledWith(expect.stringContaining('HTTP request: POST /api/data'));
         });
         
         test('should log only method and URL, not request body', async () => {
@@ -122,7 +127,7 @@ describe('Mock HTTP Server', () => {
                 .send({ sensitive: 'data', password: 'secret' })
                 .expect(200);
             
-            expect(consoleSpy).toHaveBeenCalledWith('PUT /secure/endpoint');
+            expect(consoleSpy).toHaveBeenCalledWith(expect.stringContaining('HTTP request: PUT /secure/endpoint'));
             expect(consoleSpy).not.toHaveBeenCalledWith(expect.stringContaining('sensitive'));
             expect(consoleSpy).not.toHaveBeenCalledWith(expect.stringContaining('password'));
         });
@@ -140,8 +145,9 @@ describe('Mock HTTP Server', () => {
                     
                     expect(response.body).toHaveProperty('status', 'mocked');
                     expect(response.body).toHaveProperty('timestamp');
+                    expect(response.body).toHaveProperty('original_request');
                     expect(typeof response.body.timestamp).toBe('string');
-                    expect(Object.keys(response.body)).toEqual(['status', 'timestamp']);
+                    expect(Object.keys(response.body)).toEqual(['status', 'timestamp', 'original_request']);
                 }
             }
         });

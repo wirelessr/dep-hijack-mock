@@ -1,0 +1,65 @@
+services:
+  # Application Container (to be replaced with actual app)
+  app:
+    image: nginx:alpine  # Placeholder - will be replaced with actual application image
+    container_name: dns-hijack-app
+    networks:
+      dns-hijack-net:
+        ipv4_address: 172.20.0.10
+    dns:
+      - 172.20.0.20  # Use DNS proxy as primary DNS server
+    depends_on:
+      - dns-proxy
+    volumes:
+      - ./logs:/var/log/dns-hijack:rw
+    ports:
+      - "8000:80"  # Expose for testing purposes
+
+  # DNS Proxy Container
+  dns-proxy:
+    build:
+      context: ./dns-proxy
+      dockerfile: Dockerfile
+    container_name: dns-hijack-dns-proxy
+    networks:
+      dns-hijack-net:
+        ipv4_address: 172.20.0.20
+    ports:
+      - "53:53/udp"  # Expose DNS port for debugging
+    volumes:
+      - ./logs:/var/log/dns-hijack:rw
+    environment:
+      - DNS_PROXY_PORT=53
+      - DNS_TIMEOUT=2.0
+      - DNS_LOG_LEVEL=INFO
+      - MOCK_SERVER_IP=172.20.0.30
+    restart: unless-stopped
+
+  # Mock HTTP Server Container
+  mock-server:
+    build:
+      context: ./mock-server
+      dockerfile: Dockerfile
+    container_name: dns-hijack-mock-server
+    networks:
+      dns-hijack-net:
+        ipv4_address: 172.20.0.30
+    ports:
+      - "8080:8080"  # Expose mock server port
+    volumes:
+      - ./logs:/var/log/dns-hijack:rw
+    environment:
+      - MOCK_PORT=8080
+    restart: unless-stopped
+
+networks:
+  dns-hijack-net:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.20.0.0/16
+          gateway: 172.20.0.1
+
+volumes:
+  logs:
+    driver: local

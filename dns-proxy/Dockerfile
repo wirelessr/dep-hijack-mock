@@ -1,18 +1,20 @@
-# Placeholder Dockerfile for DNS Proxy
-# This will be implemented in Task 2
-
+# DNS Proxy Container - Python 3.11 + uv
 FROM python:3.11-slim
 
 WORKDIR /app
 
-# Install required packages (placeholder)
-RUN pip install --no-cache-dir dnslib
+# Install uv
+COPY --from=ghcr.io/astral-sh/uv:latest /uv /bin/uv
+
+# Copy project files
+COPY pyproject.toml .
+COPY *.py ./
+
+# Install dependencies using uv
+RUN uv pip install --system .
 
 # Create non-root user for security
 RUN useradd --create-home --shell /bin/bash dns-proxy
-
-# Copy source code (will be added in Task 2)
-# COPY . .
 
 # Switch to non-root user
 USER dns-proxy
@@ -20,5 +22,5 @@ USER dns-proxy
 # Expose DNS port
 EXPOSE 53/udp
 
-# Start command (placeholder)
-CMD ["echo", "DNS Proxy container - implementation pending"]
+# Start DNS Proxy Server
+CMD ["python3", "main.py"]

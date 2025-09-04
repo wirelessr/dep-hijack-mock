@@ -1,8 +1,13 @@
 # Development Environment Setup
 
 ## Required Tools
+### Network Configuration
 
-### Python 3.11
+- **Network**: dns-hijack-net (172.19.0.0/16)
+- **Gateway**: 172.19.0.1
+- **Application**: 172.19.0.10
+- **DNS Proxy**: 172.19.0.20
+- **Mock Server**: 172.19.0.30thon 3.11
 ```bash
 # macOS with Homebrew
 brew install python@3.11

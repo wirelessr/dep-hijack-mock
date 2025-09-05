@@ -15,7 +15,7 @@ sleep 2
 # Test domains that are guaranteed to not resolve
 test_domains=(
     "test.invalid"
-    "abc.local" 
+    "app.test" 
     "fake.definitely.invalid"
     "nonexistent.domain.test"
     "mock.service.internal"

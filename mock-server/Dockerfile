@@ -1,23 +1,23 @@
-# Mock HTTP Server Container - Node.js 18
+# Mock HTTP Server Container - Node.js 18 with iptables port forwarding
 FROM node:18-alpine
 
 WORKDIR /app
+
+# Install iptables for port forwarding
+RUN apk add --no-cache iptables
 
 # Copy package.json and install dependencies
 COPY package.json .
 RUN npm install --only=production
 
-# Create non-root user for security
-RUN adduser -D -s /bin/sh mock-server
-
-# Copy source code
+# Copy source code and startup script
 COPY server.js .
+COPY start-with-port-forwarding.sh .
+RUN chmod +x start-with-port-forwarding.sh
 
-# Switch to non-root user
-USER mock-server
-
-# Expose HTTP port
+# Expose only the actual HTTP port (8080)
+# All other ports are handled by iptables forwarding internally
 EXPOSE 8080
 
-# Start mock HTTP server
-CMD ["node", "server.js"]
+# Start with port forwarding setup
+CMD ["./start-with-port-forwarding.sh"]

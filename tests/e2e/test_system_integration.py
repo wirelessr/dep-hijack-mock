@@ -37,7 +37,7 @@ class TestRealEnvironmentValidation:
         """Test app container gets hijacked responses for unresolvable domains."""
         # Test with domains that definitely won't resolve
         unresolvable_domains = [
-            "abc.local",
+            "app.test",
             "def.intra", 
             "ijk.svc",
             "nonexistent.fake.domain",
@@ -329,7 +329,7 @@ class TestZeroInvasionValidation:
     def test_http_requests_to_unresolvable_domains(self):
         """Verify HTTP requests to unresolvable domains receive 200 OK from mock."""
         unresolvable_domains = [
-            "abc.local:1234",
+            "app.test:1234",
             "def.intra:4567", 
             "ijk.svc:7890",
             "test.invalid:8080"

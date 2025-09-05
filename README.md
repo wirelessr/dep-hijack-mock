@@ -513,6 +513,61 @@ cd tests/e2e
 - ✅ Centralized logging for debugging
 - ✅ Comprehensive test suite with e2e demonstrations
 
+## Port Remapping Feature
+
+This solution supports **arbitrary port remapping** using iptables rules inside the mock server container:
+
+### How It Works
+1. **DNS Hijacking**: Unknown domains → `172.19.0.30` (mock server IP)
+2. **Port Forwarding**: Any port on mock server → port 8080 (internally)
+3. **HTTP Response**: Mock server handles all requests on port 8080
+
+### Examples
+```bash
+# All these requests work and return mock responses:
+curl test.invalid:8080      # Direct port 8080
+curl test.invalid:1234      # Port 1234 → forwarded to 8080
+curl test.invalid:3000      # Port 3000 → forwarded to 8080
+curl test.invalid:5000      # Port 5000 → forwarded to 8080
+curl fake.domain:7777       # Any arbitrary port works
+```
+
+### Important Domain Name Considerations
+
+⚠️ **Avoid `.local` domains** - Use `.invalid` or `.test` instead:
+
+```bash
+# ❌ DON'T USE - .local domains are reserved for mDNS/Bonjour
+curl abc.local:1234         # May fail due to mDNS interference
+
+# ✅ USE THESE - RFC reserved testing domains
+curl test.invalid:1234      # Always works reliably
+curl fake.test:1234         # Also works reliably
+curl app.example:1234       # Works reliably
+```
+
+**Why `.local` fails:**
+- `.local` domains are reserved for Multicast DNS (mDNS/Bonjour)
+- Operating systems handle them specially and may bypass regular DNS
+- Docker's internal DNS resolver may not forward them to custom DNS servers
+
+**Recommended test domains:**
+- `*.invalid` - RFC 6761 reserved for testing
+- `*.test` - RFC 6761 reserved for testing  
+- `*.example` - RFC 2606 reserved for examples
+- Custom domains like `fake.domain`, `mock.service`, etc.
+
+### Testing Port Remapping
+```bash
+# Run the port remapping test suite
+./tests/e2e/test_port_remapping.sh
+
+# Manual testing
+docker-compose exec app curl -s test.invalid:1234
+docker-compose exec app curl -s fake.domain:3000
+docker-compose exec app curl -s app.test:9999
+```
+
 ## Development Status
 
 - [x] Project structure and Docker Compose foundation
@@ -542,3 +597,12 @@ A: The DNS hijacking works for any protocol. However, the mock server only provi
 
 **Q: How do I know if a domain is being hijacked?**
 A: Check the DNS proxy logs: `docker-compose logs dns-proxy | grep "HIJACKED"` or similar log messages.
+
+**Q: Why doesn't `abc.local:1234` work but `test.invalid:1234` does?**
+A: `.local` domains are reserved for mDNS (Multicast DNS/Bonjour) and are handled specially by operating systems. Use `.invalid`, `.test`, or `.example` domains for reliable testing instead.
+
+**Q: Can I use any port number with the hijacked domains?**
+A: Yes! The mock server uses iptables to forward any port (1234, 3000, 7777, etc.) to its internal port 8080. No need to predefine ports.
+
+**Q: Do I need to expose all ports in docker-compose.yml?**
+A: No. Port forwarding happens inside the mock server container via iptables. You only need to expose ports if you want external (host machine) access to specific ports.

@@ -99,10 +99,10 @@ test_http_response \
     "GET" \
     "200"
 
-# Test 2: GET request to .local domain
+# Test 2: GET request to test domain
 test_http_response \
-    "GET to .local domain" \
-    "abc.local" \
+    "GET to test domain" \
+    "app.test" \
     "GET" \
     "200"
 
@@ -151,7 +151,7 @@ test_http_response \
 # Test 8: Microservice communication
 test_http_response \
     "Microservice communication" \
-    "user-service.cluster.local" \
+    "user-service.cluster.internal" \
     "GET" \
     "200"
 

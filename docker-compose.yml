@@ -45,11 +45,19 @@ services:
       dns-hijack-net:
         ipv4_address: 172.19.0.30
     ports:
-      - "8081:8080"  # Expose mock server port
+      - "8081:8080"  # Expose mock server port for external access
+      # Note: Other ports (1234, 3000, etc.) are handled by internal iptables forwarding
+      # Add specific port mappings here only if external host access is needed
     volumes:
       - ./logs:/var/log/dns-hijack:rw
     environment:
       - MOCK_PORT=8080
+    # Required capabilities for iptables port forwarding
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+    # Run as privileged to allow iptables manipulation
+    privileged: true
     restart: unless-stopped
 
 networks:

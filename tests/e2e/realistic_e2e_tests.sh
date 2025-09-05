@@ -92,15 +92,15 @@ test_with_counter "Mock server via IP" \
 
 # Document the limitation: port remapping requires additional proxy layer
 echo ""
-echo "📍 ARCHITECTURE LIMITATION TESTS"
-echo "==============================="
+echo "📍 PORT REMAPPING FUNCTIONALITY TESTS"
+echo "===================================="
 
-test_with_counter "Port remapping limitation (expected failure)" \
-    "docker compose exec app curl --connect-timeout 2 -s abc.local:1234" \
-    "false"
+test_with_counter "Port remapping now working (iptables-based)" \
+    "docker compose exec app curl --connect-timeout 5 -s app.test:1234 | grep -q 'mocked'" \
+    "true"
 
-echo -e "${YELLOW}ℹ️  NOTE: Port remapping (e.g., :1234 -> :8080) requires HTTP proxy layer${NC}"
-echo -e "${YELLOW}ℹ️  Current DNS-only solution successfully hijacks domains but not ports${NC}"
+echo -e "${YELLOW}ℹ️  NOTE: Port remapping implemented via iptables inside mock server${NC}"
+echo -e "${YELLOW}ℹ️  Any port on hijacked domains now forwards to mock server:8080${NC}"
 
 echo ""
 echo "📍 NETWORK INTEGRATION TESTS"

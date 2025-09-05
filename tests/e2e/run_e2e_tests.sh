@@ -162,7 +162,7 @@ echo "📍 SECTION 4: DNS Hijacking Functionality"
 echo "========================================"
 
 # Test 7-10: Unresolvable domains should be hijacked
-unresolvable_domains=("abc.local" "def.intra" "ijk.svc" "test.invalid")
+unresolvable_domains=("app.test" "def.intra" "ijk.svc" "test.invalid")
 
 for domain in "${unresolvable_domains[@]}"; do
     TOTAL_TESTS=$((TOTAL_TESTS + 1))
@@ -176,7 +176,7 @@ echo "📍 SECTION 5: HTTP Hijacking and Port Remapping"
 echo "=============================================="
 
 # Test 11-14: HTTP requests to hijacked domains
-hijacked_urls=("http://abc.local:1234" "http://def.intra:4567" "http://ijk.svc:7890" "http://test.invalid:8080")
+hijacked_urls=("http://app.test:1234" "http://def.intra:4567" "http://ijk.svc:7890" "http://test.invalid:8080")
 
 for url in "${hijacked_urls[@]}"; do
     TOTAL_TESTS=$((TOTAL_TESTS + 1))
